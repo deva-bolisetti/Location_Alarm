@@ -1,0 +1,13 @@
+.gradle/
+.kotlin/
+.idea/
+local.properties
+**/build/
+*.log
+*.apk
+*.iml
+app/src/test/
+app/src/androidTest/
+TESTING.md
+docs/superpowers/
+gradle/wrapper/gradle-wrapper.jar
