@@ -30,4 +30,4 @@ On macOS or Linux, use `./gradlew assembleDebug` after generating the wrapper. T
 
 ## Download
 
-[Download the signed release APK (0.1.0)](https://github.com/deva-bolisetti/Location_Alarm/raw/refs/heads/main/app-release.apk)
+[Download Location_Alartm-v0.1.0.apk](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.1.0/Location_Alartm-v0.1.0.apk)
