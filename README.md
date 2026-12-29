@@ -8,7 +8,7 @@ Location Alarm alerts you when you arrive at or leave a place. Pick a spot on th
 
 ## See Location Alarm in action
 
-This 50-second walkthrough uses v0.2.0 and shows how to manage multiple alerts.
+This 50-second walkthrough shows how to manage multiple alerts.
 
 [![Location Alarm walkthrough showing how to save Cubbon Park, set a 100 m arrival alert and a 1 km departure alert, and dismiss one alarm](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0-demo.gif)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0-walkthrough.mp4)
 
