@@ -29,3 +29,7 @@ gradle wrapper --gradle-version 8.11.1
 ```
 
 On macOS or Linux, use `./gradlew assembleDebug` after generating the wrapper. The debug APK is under `app/build/outputs/apk/debug/`. A debug build is for local evaluation and should be signed separately for distribution.
+
+## Download
+
+[Download Location_Alartm-v0.1.0.apk](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.1.0/Location_Alartm-v0.1.0.apk)
