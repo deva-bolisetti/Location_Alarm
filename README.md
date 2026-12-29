@@ -20,7 +20,7 @@ This 50-second walkthrough uses v0.2.0 and shows how to manage multiple alerts.
 
 ## Install
 
-Location Alarm requires Android 8 or later. Use the download link above for v0.2.1. The older `app-release.apk` in the repository is v0.2.0. Open the downloaded APK on your phone. To keep your saved places and preferences when updating, finish any active trips and install the signed APK over the existing app.
+Location Alarm requires Android 8 or later. The download link above and [app-release.apk](./app-release.apk) in the repository root provide the same signed v0.2.1 APK. Open the downloaded APK on your phone. To keep your saved places and preferences when updating, finish any active trips and install the signed APK over the existing app.
 
 ## Take a trip
 
