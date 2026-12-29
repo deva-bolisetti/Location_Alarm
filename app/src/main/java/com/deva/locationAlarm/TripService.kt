@@ -15,6 +15,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
@@ -22,6 +23,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -39,7 +41,20 @@ class TripService : Service(), LocationListener {
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
     private val providers = mutableSetOf<String>()
     private val distanceBuffer = FloatArray(1)
-    private val alerts = ActiveAlerts()
+    private val alerts = ActiveAlerts(SystemClock::elapsedRealtime)
+    private val audio by lazy { getSystemService(AudioManager::class.java) }
+    private val alarmVolume = AlarmVolume(
+        { audio.getStreamVolume(AudioManager.STREAM_ALARM) },
+        { audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) },
+        { audio.setStreamVolume(AudioManager.STREAM_ALARM, it, 0) },
+    )
+    private val timerLock by lazy {
+        getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LocationAlarm:Escalation")
+            .apply { setReferenceCounted(false) }
+    }
+    private var scheduled: Long? = null
+    private val escalation = Runnable { publish() }
     private val signalLost = Runnable { alerts.loseSignal(); publish() }
     private var player: MediaPlayer? = null
     private var vibrating: Vibrator? = null
@@ -136,7 +151,22 @@ class TripService : Service(), LocationListener {
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
 
+    private fun schedule(deadline: Long?) {
+        if (scheduled == deadline) return
+        handler.removeCallbacks(escalation)
+        scheduled = deadline
+        if (deadline == null) {
+            if (timerLock.isHeld) timerLock.release()
+        } else {
+            val delay = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            timerLock.acquire(delay + 5000L)
+            handler.postDelayed(escalation, delay)
+        }
+    }
+
     private fun publish() {
+        schedule(alerts.advance(SystemClock.elapsedRealtime()))
+        alarmVolume.update(alerts.escalated)
         if (!alerts.monitoring) stopMonitoring()
         if (!alerts.sound) {
             releasePlayer()
@@ -193,13 +223,15 @@ class TripService : Service(), LocationListener {
     }
 
     private fun startSound(attributes: AudioAttributes) {
-        val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
-            ?: return soundFailed()
         val media = MediaPlayer()
         player = media
         try {
-            media.setWakeMode(this, android.os.PowerManager.PARTIAL_WAKE_LOCK)
+            media.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
             media.setAudioAttributes(attributes)
+            val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_RINGTONE)
+                ?: RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_NOTIFICATION)
+                ?: return soundFailed()
             media.setDataSource(this, uri)
             media.isLooping = true
             media.setOnPreparedListener {
@@ -232,6 +264,8 @@ class TripService : Service(), LocationListener {
     }
 
     override fun onDestroy() {
+        schedule(null)
+        alarmVolume.update(false)
         stopMonitoring()
         releasePlayer()
         vibrating?.cancel()

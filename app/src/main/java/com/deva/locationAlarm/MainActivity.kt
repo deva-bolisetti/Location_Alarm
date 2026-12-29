@@ -1,6 +1,8 @@
 package com.deva.locationAlarm
 
 import android.Manifest.permission.*
+import android.app.ActivityManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.media.AudioManager
 import android.media.RingtoneManager
@@ -36,6 +38,14 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 
 class MainActivity: ComponentActivity() {
+    private var backgroundRestricted by mutableStateOf(false)
+
+    override fun onResume() {
+        super.onResume()
+        backgroundRestricted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -43,7 +53,7 @@ class MainActivity: ComponentActivity() {
             val night = isSystemInDarkTheme()
             MaterialTheme(colorScheme = if(night) Dark else Light) {
                 Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
-                    LocationAlarm(night)
+                    LocationAlarm(night, backgroundRestricted)
                 }
             }
         }
@@ -69,7 +79,7 @@ private val Dark = darkColorScheme(
 )
 
 @Composable
-fun LocationAlarm(night: Boolean) {
+fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("local",0) }
     val state by TripService.state.collectAsState()
@@ -86,6 +96,11 @@ fun LocationAlarm(night: Boolean) {
     var adding by rememberSaveable { mutableStateOf(false) }
     val active = state.alerts
     val ringing = active.filter { it.ringing }.map { it.id }
+    var batteryDeferred by rememberSaveable(backgroundRestricted) { mutableStateOf(false) }
+    fun appSettings() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    if (dialog.isEmpty() && issue.isEmpty() && state.shouldWarnAboutBattery(backgroundRestricted, batteryDeferred)) {
+        BatteryWarning(onLater = { batteryDeferred = true }, openSettings = { context.startActivity(appSettings()) })
+    }
     var lastRinging by rememberSaveable { mutableStateOf(arrayListOf<Int>()) }
     LaunchedEffect(ringing) {
         if (ringing.any { it !in lastRinging }) {
@@ -170,7 +185,7 @@ fun LocationAlarm(night: Boolean) {
         text={Text(issue)},confirmButton={TextButton(onClick={
             val intent=if(issue.startsWith("No alert")) Intent(Settings.ACTION_SOUND_SETTINGS)
                 else if(issue.startsWith("Turn on")) Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-                else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:"+context.packageName))
+                else appSettings()
             issue=""
             context.startActivity(intent)
         }){Text("Open settings")}},dismissButton={TextButton(onClick={issue=""}){Text("Cancel")}})
@@ -180,7 +195,7 @@ fun LocationAlarm(night: Boolean) {
                 TextButton(onClick = { dialog = "about" }) { Text("About Location Alarm") }
                 Option("Play alarm sound",sound) {sound=it;if(!it) vibrate=true}
                 Option("Vibrate",vibrate) {vibrate=it;if(!it) sound=true}
-                Text("Sound uses your phone’s alarm volume. Ringing continues until you dismiss the alert.",fontSize=15.sp)
+                Text("After 1 minute without dismissal, the alarm uses maximum alarm volume and vibrates, even in vibration-only mode. This also affects other alarms until you dismiss it.",fontSize=15.sp)
             }
         },confirmButton={TextButton(onClick={dialog=""}){Text("Done")}})
         "save" -> if(trip!=null) {
@@ -209,6 +224,34 @@ fun LocationAlarm(night: Boolean) {
         },confirmButton={TextButton(onClick={dialog=""}){Text("Close")}})
         "radius" -> CustomRadius(radius,{dialog=""}) {radius=it;dialog=""}
     }
+}
+
+internal fun MonitorState.shouldWarnAboutBattery(restricted: Boolean, deferred: Boolean) =
+    restricted && !deferred && alerts.none { it.ringing }
+
+@Composable
+private fun BatteryWarning(onLater: () -> Unit, openSettings: () -> Unit) {
+    var unavailable by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onLater,
+        title = { Text("Battery restrictions detected") },
+        text = {
+            Text(if (unavailable) "Open Settings → Apps → Location Alarm → Battery and allow background activity."
+                else "Android is restricting Location Alarm. Tracking may stop when the screen is off. In the app’s battery settings, allow background activity or select Unrestricted.")
+        },
+        confirmButton = {
+            if (!unavailable) TextButton(onClick = {
+                try {
+                    openSettings()
+                } catch (_: ActivityNotFoundException) {
+                    unavailable = true
+                } catch (_: SecurityException) {
+                    unavailable = true
+                }
+            }) { Text("Open settings") }
+        },
+        dismissButton = { TextButton(onClick = onLater) { Text("Later") } }
+    )
 }
 
 @Composable private fun Option(label:String,value:Boolean,onChange:(Boolean)->Unit){

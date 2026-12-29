@@ -17,17 +17,33 @@ fun TripStatus.withoutSignal() = if (ringing) this else
 
 data class MonitorState(val alerts: List<TripStatus> = emptyList(), val error: String = "")
 
-internal class ActiveAlerts {
+internal class ActiveAlerts(private val clock: () -> Long = { System.nanoTime() / 1_000_000 }) {
     private class Entry(trip: Trip, val started: Long) {
         val boundary = Boundary(trip.radius, trip.exit)
         var status = TripStatus(trip, nextId.incrementAndGet())
+        var deadline: Long? = null
+        var escalated = false
+        val sound get() = escalated || (status.ringing && status.trip.sound)
     }
 
     private val entries = linkedMapOf<Int, Entry>()
     val statuses get() = entries.values.map { it.status }
     val monitoring get() = entries.values.any { !it.status.ringing }
-    val sound get() = entries.values.any { it.status.ringing && it.status.trip.sound }
-    val vibrate get() = entries.values.any { it.status.ringing && it.status.trip.vibrate }
+    val escalated get() = entries.values.any { it.escalated }
+    val sound get() = entries.values.any { it.sound }
+    val vibrate get() = entries.values.any { it.escalated || (it.status.ringing && it.status.trip.vibrate) }
+
+    fun advance(now: Long): Long? {
+        var next: Long? = null
+        for (entry in entries.values) {
+            val deadline = entry.deadline ?: continue
+            if (now >= deadline) {
+                entry.deadline = null
+                entry.escalated = true
+            } else if (next == null || deadline < next) next = deadline
+        }
+        return next
+    }
 
     fun add(trip: Trip, started: Long): Int {
         entries.values.firstOrNull { it.status.trip == trip }?.let { return it.status.id }
@@ -45,6 +61,7 @@ internal class ActiveAlerts {
             if (previous.ringing || elapsed < entry.started) continue
             val distance = distanceTo(previous.trip)
             val decision = entry.boundary.record(distance, accuracy, elapsed) ?: continue
+            if (decision == BoundaryStage.Crossed) entry.deadline = clock() + 60_000L
             val stage = when (decision) {
                 BoundaryStage.WaitingToArm -> if (previous.trip.exit) "Enter the area to arm" else "Leave the area to arm"
                 BoundaryStage.Armed -> "Trip active"
@@ -63,7 +80,7 @@ internal class ActiveAlerts {
 
     fun soundFailed() {
         entries.values.forEach {
-            if (it.status.ringing && it.status.trip.sound) it.status = it.status.copy(stage = "Alarm sound unavailable")
+            if (it.sound) it.status = it.status.copy(stage = "Alarm sound unavailable")
         }
     }
 
