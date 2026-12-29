@@ -1,6 +1,24 @@
 # Location Alarm
 
-An independent Kotlin and Jetpack Compose app for Android 8 and later. The application ID is `com.deva.locationAlarm`. The trip screen uses an original rail illustration and a distance indicator. Distances are straight-line distances to the selected perimeter.
+Location Alarm alerts you when you arrive at or leave a place. Pick a spot on the map, set a radius, and choose sound, vibration or both. The trip screen shows the straight-line distance to the edge of the area.
+
+**New in v0.2.0** — Run multiple alerts at once. Once an alarm starts, it keeps going until you dismiss it, even if you cross back over the boundary.
+
+**[Download Location Alarm v0.2.0 for Android (APK)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0.apk)** · [Release notes](https://github.com/deva-bolisetti/Location_Alarm/releases/tag/v0.2.0)
+
+## See Location Alarm in action
+
+[![Location Alarm walkthrough showing how to save Cubbon Park, set a 100 m arrival alert and a 1 km departure alert, and dismiss one alarm](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0-demo.gif)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0-walkthrough.mp4)
+
+[Download the walkthrough (MP4, 50 seconds)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0-walkthrough.mp4)
+
+**Add a departure alert (0:28)** — Tap **Add alert**, open **Saved places**, and choose Cubbon Park again. Select **Leave**, set **1 km**, then tap **Start trip**.
+
+**Dismiss one alarm (0:40)** — On the simulated trip, the 100 m arrival alarm keeps going after you leave the circle. Tap **Dismiss** to stop it. The 1 km departure alert stays active.
+
+## Install
+
+Location Alarm requires Android 8 or later. Open the downloaded APK on your phone. To keep your saved places and preferences when updating, finish any active trips and install the signed APK over the existing app.
 
 ## Take a trip
 
@@ -21,6 +39,8 @@ The decision engine considers five recent readings, rejects stale or duplicate f
 
 ## Build
 
+The app uses Kotlin and Jetpack Compose. Its application ID is `com.deva.locationAlarm`.
+
 Use JDK 17, Android SDK 36 and Android Build Tools 35. The repository contains the Gradle wrapper scripts and properties. On a fresh clone, use Gradle 8.11.1 to generate the local wrapper JAR once.
 
 ```powershell
@@ -29,9 +49,3 @@ gradle wrapper --gradle-version 8.11.1
 ```
 
 On macOS or Linux, use `./gradlew assembleDebug` after generating the wrapper. The debug APK is under `app/build/outputs/apk/debug/`. A debug build is for local evaluation and should be signed separately for distribution.
-
-## Download
-
-[Download Location Alarm v0.2.0 for Android](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0.apk)
-
-To keep your saved places and preferences, finish any active trips and install the signed APK over the existing app.
