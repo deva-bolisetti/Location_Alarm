@@ -32,4 +32,6 @@ On macOS or Linux, use `./gradlew assembleDebug` after generating the wrapper. T
 
 ## Download
 
-[Download Location_Alartm-v0.1.0.apk](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.1.0/Location_Alartm-v0.1.0.apk)
+[Download Location Alarm v0.2.0 for Android](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0.apk)
+
+To keep your saved places and preferences, finish any active trips and install the signed APK over the existing app.
