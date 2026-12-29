@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -81,6 +83,18 @@ fun LocationAlarm(night: Boolean) {
     var dialog by rememberSaveable { mutableStateOf("") }
     var issue by rememberSaveable { mutableStateOf("") }
     val trip = current?.copy(radius=radius,exit=exit,vibrate=vibrate,sound=sound)
+    var adding by rememberSaveable { mutableStateOf(false) }
+    val active = state.alerts
+    val ringing = active.filter { it.ringing }.map { it.id }
+    var lastRinging by rememberSaveable { mutableStateOf(arrayListOf<Int>()) }
+    LaunchedEffect(ringing) {
+        if (ringing.any { it !in lastRinging }) {
+            adding = false
+            dialog = ""
+            issue = ""
+        }
+        lastRinging = ArrayList(ringing)
+    }
     fun choose(t: Trip?) {
         draft=t?.encode()
         if(t!=null) {
@@ -111,7 +125,12 @@ fun LocationAlarm(night: Boolean) {
             !has(ACCESS_FINE_LOCATION) -> "Allow precise location while using the app so your alarm can track the boundary."
             !NotificationManagerCompat.from(context).areNotificationsEnabled() -> "Allow notifications for trip updates and alarm controls."
             !location.isProviderEnabled(LocationManager.GPS_PROVIDER) -> "Turn on GPS to start your trip."
-            else -> {TripService.start(context,trip); ""}
+            active.any { it.trip == trip } -> { adding = false; "" }
+            else -> {
+                TripService.start(context,trip)
+                adding = false
+                ""
+            }
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { launchTrip() }
@@ -122,8 +141,15 @@ fun LocationAlarm(night: Boolean) {
         }
         if(permissions.isEmpty()) launchTrip() else permission.launch(permissions.toTypedArray())
     }
-    if (state.trip!=null) {
-        ActiveTrip(state,night) { TripService.stop(context) }
+    if (dialog == "about") {
+        AboutPage { dialog = "" }
+        return
+    }
+    if (active.isNotEmpty() && !adding) {
+        ActiveTrips(state, night, onAdd = {
+            choose(null)
+            adding = true
+        }, onAbout = { dialog = "about" }, stop = { TripService.stop(context, it) })
         return
     }
     if(dialog=="picker") {
@@ -132,10 +158,14 @@ fun LocationAlarm(night: Boolean) {
         }
         return
     }
+    val closeEditor: (() -> Unit)? = if (adding && active.isNotEmpty()) {
+        { adding = false; dialog = ""; issue = "" }
+    } else null
+    if (closeEditor != null) BackHandler(onBack = closeEditor)
     TripHome(night,trip,exit,radius,places.any{it.samePin(trip)},sound,vibrate,
         {dialog="picker"},{dialog="saved"},{dialog="settings"},{dialog="save"},
         {exit=it},{radius=it},{dialog="radius"},{start()},{choose(null)},
-        if(state.stage=="Ready") "" else state.stage)
+        state.error,closeEditor)
     if(issue.isNotEmpty()) AlertDialog(onDismissRequest={issue=""},title={Text("Before you start")},
         text={Text(issue)},confirmButton={TextButton(onClick={
             val intent=if(issue.startsWith("No alert")) Intent(Settings.ACTION_SOUND_SETTINGS)
@@ -147,9 +177,10 @@ fun LocationAlarm(night: Boolean) {
     when(dialog){
         "settings" -> AlertDialog(onDismissRequest={dialog=""},title={Text("Alarm options")},text={
             Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                TextButton(onClick = { dialog = "about" }) { Text("About Location Alarm") }
                 Option("Play alarm sound",sound) {sound=it;if(!it) vibrate=true}
                 Option("Vibrate",vibrate) {vibrate=it;if(!it) sound=true}
-                Text("Sound uses your phone’s alarm volume. Location monitoring ends when you stop the trip.",fontSize=15.sp)
+                Text("Sound uses your phone’s alarm volume. Ringing continues until you dismiss the alert.",fontSize=15.sp)
             }
         },confirmButton={TextButton(onClick={dialog=""}){Text("Done")}})
         "save" -> if(trip!=null) {
@@ -184,5 +215,37 @@ fun LocationAlarm(night: Boolean) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
         Text(label,Modifier.weight(1f))
         Switch(value,onChange,modifier=Modifier.semantics { contentDescription=label })
+    }
+}
+
+@Composable
+private fun AboutPage(back: () -> Unit) {
+    val context = LocalContext.current
+    val email = "devaraju.bolisetti@gmail.com"
+    val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+    var noMail by remember { mutableStateOf(false) }
+    BackHandler(onBack = back)
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+            Text("About", style = MaterialTheme.typography.titleLarge)
+        }
+        RailJourney(isSystemInDarkTheme(), Modifier.clip(RoundedCornerShape(26.dp)))
+        Text("Location Alarm", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        Text("Version $version", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Set alerts for arriving at or leaving a place. Each alert keeps ringing until you dismiss it.")
+        HorizontalDivider()
+        Text("Developer contact", style = MaterialTheme.typography.titleMedium)
+        androidx.compose.foundation.text.selection.SelectionContainer { Text(email) }
+        Button(onClick = {
+            try {
+                context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email")))
+            } catch (_: android.content.ActivityNotFoundException) {
+                noMail = true
+            }
+        }) { Text("Email developer") }
+        if (noMail) Text("No email app found. Press and hold the address to copy it.")
+        Text("Map data © OpenStreetMap contributors", style = MaterialTheme.typography.bodySmall)
     }
 }

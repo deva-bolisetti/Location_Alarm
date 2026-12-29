@@ -61,8 +61,9 @@ private val round=RoundedCornerShape(18.dp)
 @Composable
 fun TripHome(night:Boolean, trip:Trip?, exit:Boolean, radius:Int, bookmarked:Boolean,sound:Boolean,vibrate:Boolean,
     onPick:()->Unit,onSaved:()->Unit,settings:()->Unit,onSave:()->Unit,onExit:(Boolean)->Unit,
-    onRadius:(Int)->Unit,custom:()->Unit,start:()->Unit,clear:()->Unit,error:String) {
+    onRadius:(Int)->Unit,custom:()->Unit,start:()->Unit,clear:()->Unit,error:String, closeEditor: (() -> Unit)?) {
     Page {
+        if (closeEditor != null) TextButton(onClick = closeEditor) { Text("Back to active alerts") }
         Header {
             IconButton(onSaved){Icon(Icons.Rounded.Bookmarks,"Saved places")}
             IconButton(settings){Icon(Icons.Rounded.Tune,"Alarm options")}
@@ -173,61 +174,113 @@ private fun RadiusOptions(radius: Int, onRadius: (Int) -> Unit) {
 }
 
 @Composable
-fun ActiveTrip(state:TripStatus, night:Boolean,stop:()->Unit){
-    val t=state.trip ?: return
+fun ActiveTrips(monitor: MonitorState, night: Boolean, onAdd: () -> Unit, onAbout: () -> Unit, stop: (Int) -> Unit) {
+    val alerts = monitor.alerts.sortedByDescending { it.ringing }
+    var detailId by rememberSaveable { mutableIntStateOf(0) }
+    val detail = alerts.singleOrNull() ?: alerts.find { it.id == detailId }
+    LaunchedEffect(alerts.filter { it.ringing }.map { it.id }) { detailId = 0 }
+    if (detail != null && alerts.size > 1) androidx.activity.compose.BackHandler { detailId = 0 }
+    key(detail?.id, alerts.firstOrNull { it.ringing }?.id) {
+        Page {
+            Header {
+                IconButton(onAbout) { Icon(Icons.Rounded.Info, "About Location Alarm") }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (detail != null && alerts.size > 1) {
+                    TextButton(onClick = { detailId = 0 }, modifier = Modifier.weight(1f)) { Text("All alerts") }
+                } else {
+                    Text(if (alerts.size == 1) "1 active alert" else "${alerts.size} active alerts",
+                        Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                }
+                FilledTonalButton(onClick = onAdd) {
+                    Icon(Icons.Rounded.Add, null)
+                    Text("Add alert")
+                }
+            }
+            if (monitor.error.isNotBlank()) Text(monitor.error, color = c.error)
+            Spacer(Modifier.height(12.dp))
+            if (detail != null) {
+                if (detail.ringing) BigAction("Dismiss alarm", Icons.Rounded.StopCircle) { stop(detail.id) }
+                ActiveTripDetail(detail, night) { stop(detail.id) }
+            } else {
+                alerts.forEach { state ->
+                    val trip = state.trip
+                    Surface(shape = round, color = if (state.ringing) c.primaryContainer else c.surfaceContainer,
+                        border = BorderStroke(1.dp, c.outlineVariant), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(state.stage, color = c.primary, fontWeight = FontWeight.Bold)
+                            Text(trip.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text((if (trip.exit) "Leave" else "Arrive") + " · " + metres(trip.radius.toFloat()) + " radius")
+                            if (!state.ringing) state.distance?.let { Text(metres(remaining(trip, it)) + " to boundary") }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton({ detailId = state.id }, Modifier.weight(1f)) { Text("Details") }
+                                Button({ stop(state.id) }, Modifier.weight(1f)) {
+                                    Text(if (state.ringing) "Dismiss" else "Stop")
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.ActiveTripDetail(state:TripStatus, night:Boolean,stop:()->Unit){
+    val t=state.trip
     val d=state.distance
     val lost=state.stage=="GPS signal lost" || state.stage=="Turn on location"
-    Page {
-        Header { Icon(Icons.Rounded.MyLocation,null,tint=c.primary) }
-        Spacer(Modifier.height(12.dp))
-        RailJourney(night,Modifier.clip(RoundedCornerShape(26.dp)))
-        Spacer(Modifier.height(24.dp))
-        Text(state.stage,Modifier.background(c.primaryContainer,CircleShape).padding(horizontal=16.dp,vertical=8.dp),
-            fontWeight=FontWeight.Bold,color=c.onPrimaryContainer)
-        Spacer(Modifier.height(16.dp))
-        Text(t.name,fontSize=29.sp,lineHeight=35.sp,letterSpacing=(-.7).sp,fontWeight=FontWeight.Bold)
-        Text((if(t.exit)"Leave" else "Arrive")+" · "+metres(t.radius.toFloat())+" radius",color=c.onSurfaceVariant)
-        Spacer(Modifier.height(28.dp))
-        val left=d?.let { remaining(t,it) }
-        val waiting=state.stage.endsWith("to arm")
-        val headline=when {
-            state.ringing->if(t.exit)"You’ve left" else "You’re here"
-            lost || left==null->"—"
-            waiting->metres(abs(d-t.radius))
-            else->metres(left)
-        }
-        Text(headline,fontWeight=FontWeight.ExtraBold,fontSize=if(state.ringing)45.sp else 57.sp,lineHeight=62.sp,letterSpacing=(-2).sp)
-        Text(when{
-            state.ringing->"Location alarm"
-            lost->"Looking for a fresh location"
-            waiting->"to the boundary"
-            left==0f->"Checking your location"
-            else->"to the alarm boundary"
-        },color=c.onSurfaceVariant)
-        Spacer(Modifier.height(24.dp))
-        val first=state.initial?.let{remaining(t,it)}?:0f
-        val progress=when{
-            state.ringing->1f
-            waiting || left==null || lost->0f
-            first>0->(1f-left/first).coerceIn(0f,1f)
-            else->(1f-left/t.radius).coerceIn(0f,1f)
-        }
-        Row(verticalAlignment=Alignment.CenterVertically){
-            Icon(Icons.Rounded.TripOrigin,null,tint=c.secondary)
-            BoxWithConstraints(Modifier.weight(1f).padding(horizontal=6.dp),contentAlignment=Alignment.CenterStart){
-                Box(Modifier.fillMaxWidth().height(5.dp).background(c.surfaceVariant,CircleShape))
-                Box(Modifier.fillMaxWidth(progress).height(5.dp).background(c.secondary,CircleShape))
-                Icon(Icons.Rounded.DirectionsTransit,null,Modifier.offset(x=(maxWidth-38.dp)*progress)
-                    .size(38.dp).background(c.primaryContainer,CircleShape).padding(7.dp),tint=c.primary)
-            }
-            Icon(Icons.Rounded.LocationOn,null,tint=c.primary)
-        }
-        Spacer(Modifier.height(20.dp))
-        if(state.accuracy!=null && !lost) Text("GPS accuracy  ±"+metres(state.accuracy),color=c.onSurfaceVariant)
-        Spacer(Modifier.weight(1f))
-        Spacer(Modifier.height(24.dp))
-        BigAction(if(state.ringing)"Dismiss alarm" else "End trip",Icons.Rounded.StopCircle,stop)
+
+    Spacer(Modifier.height(12.dp))
+    RailJourney(night,Modifier.clip(RoundedCornerShape(26.dp)))
+    Spacer(Modifier.height(24.dp))
+    Text(state.stage,Modifier.background(c.primaryContainer,CircleShape).padding(horizontal=16.dp,vertical=8.dp),
+        fontWeight=FontWeight.Bold,color=c.onPrimaryContainer)
+    Spacer(Modifier.height(16.dp))
+    Text(t.name,fontSize=29.sp,lineHeight=35.sp,letterSpacing=(-.7).sp,fontWeight=FontWeight.Bold)
+    Text((if(t.exit)"Leave" else "Arrive")+" · "+metres(t.radius.toFloat())+" radius",color=c.onSurfaceVariant)
+    Spacer(Modifier.height(28.dp))
+    val left=d?.let { remaining(t,it) }
+    val waiting=state.stage.endsWith("to arm")
+    val headline=when {
+        state.ringing->if(t.exit)"You’ve left" else "You’re here"
+        lost || left==null->"—"
+        waiting->metres(abs(d-t.radius))
+        else->metres(left)
     }
+    Text(headline,fontWeight=FontWeight.ExtraBold,fontSize=if(state.ringing)45.sp else 57.sp,lineHeight=62.sp,letterSpacing=(-2).sp)
+    Text(when{
+        state.ringing->"Location alarm"
+        lost->"Looking for a fresh location"
+        waiting->"to the boundary"
+        left==0f->"Checking your location"
+        else->"to the alarm boundary"
+    },color=c.onSurfaceVariant)
+    Spacer(Modifier.height(24.dp))
+    val first=state.initial?.let{remaining(t,it)}?:0f
+    val progress=when{
+        state.ringing->1f
+        waiting || left==null || lost->0f
+        first>0->(1f-left/first).coerceIn(0f,1f)
+        else->(1f-left/t.radius).coerceIn(0f,1f)
+    }
+    Row(verticalAlignment=Alignment.CenterVertically){
+        Icon(Icons.Rounded.TripOrigin,null,tint=c.secondary)
+        BoxWithConstraints(Modifier.weight(1f).padding(horizontal=6.dp),contentAlignment=Alignment.CenterStart){
+            Box(Modifier.fillMaxWidth().height(5.dp).background(c.surfaceVariant,CircleShape))
+            Box(Modifier.fillMaxWidth(progress).height(5.dp).background(c.secondary,CircleShape))
+            Icon(Icons.Rounded.DirectionsTransit,null,Modifier.offset(x=(maxWidth-38.dp)*progress)
+                .size(38.dp).background(c.primaryContainer,CircleShape).padding(7.dp),tint=c.primary)
+        }
+        Icon(Icons.Rounded.LocationOn,null,tint=c.primary)
+    }
+    Spacer(Modifier.height(20.dp))
+    if(state.accuracy!=null && !lost) Text("GPS accuracy  ±"+metres(state.accuracy),color=c.onSurfaceVariant)
+    Spacer(Modifier.weight(1f))
+    Spacer(Modifier.height(24.dp))
+    if (!state.ringing) BigAction("End trip",Icons.Rounded.StopCircle,stop)
 }
 
 @Composable
