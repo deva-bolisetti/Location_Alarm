@@ -8,6 +8,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -17,8 +22,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -54,6 +68,49 @@ internal fun DisplayChoices(selected: AlarmDisplay?, inherited: AlarmDisplay?, c
 }
 
 @Composable
+internal fun ScrollableOptions(content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    val height = scroll.viewportSize.toFloat()
+    val limit = scroll.maxValue.toFloat()
+    val overflow = height > 0 && limit > 0
+    Box(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(end = if (overflow) 24.dp else 0.dp).verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content
+        )
+        if (overflow) {
+            val minimum = with(LocalDensity.current) { 40.dp.toPx() }
+            val thumb = (height * height / (height + limit)).coerceAtLeast(minimum).coerceAtMost(height * .9f)
+            val travel = height - thumb
+            val colors = MaterialTheme.colorScheme
+            val drag = rememberDraggableState { delta -> scroll.dispatchRawDelta(delta * limit / travel) }
+            Canvas(
+                Modifier.matchParentSize().wrapContentWidth(Alignment.End).width(48.dp).offset(x = 12.dp)
+                    .semantics {
+                        contentDescription = "Scroll options"
+                        progressBarRangeInfo = ProgressBarRangeInfo(scroll.value.toFloat(), 0f..limit)
+                        setProgress { scroll.dispatchRawDelta(it.coerceIn(0f, limit) - scroll.value) != 0f }
+                    }
+                    .draggable(drag, Orientation.Vertical)
+                    .pointerInput(thumb, limit) {
+                        detectTapGestures { point ->
+                            val target = ((point.y - thumb / 2) / travel).coerceIn(0f, 1f)
+                            scroll.dispatchRawDelta(target * limit - scroll.value)
+                        }
+                    }
+            ) {
+                val top = travel * scroll.value / limit
+                val x = size.width / 2
+                val radius = 3.dp.toPx()
+                drawLine(colors.outlineVariant, Offset(x, radius), Offset(x, height - radius), 3.dp.toPx(), StrokeCap.Round)
+                drawLine(colors.primary, Offset(x, top + radius), Offset(x, top + thumb - radius), radius * 2, StrokeCap.Round)
+            }
+        }
+    }
+}
+
+@Composable
 internal fun DisplaySettings(global: AlarmDisplay, change: (AlarmDisplay) -> Unit, about: () -> Unit, close: () -> Unit) {
     val context = LocalContext.current
     val manager = context.getSystemService(NotificationManager::class.java)
@@ -76,7 +133,7 @@ internal fun DisplaySettings(global: AlarmDisplay, change: (AlarmDisplay) -> Uni
         }
     }
     AlertDialog(onDismissRequest = close, title = { Text("Settings") }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ScrollableOptions {
             DisplayChoices(global, null) { it?.let(change) }
             Text("Trips follow this setting unless you choose a different display in Trip options.")
             if (global.fullScreen(true)) Text("The alarm can show your destination and a Dismiss button while the phone is locked.")

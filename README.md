@@ -2,9 +2,9 @@
 
 Location Alarm alerts you when you arrive at or leave a place. Pick a spot on the map, set a radius, and choose sound, vibration or both. The trip screen shows the straight-line distance to the edge of the area.
 
-**[Download Location Alarm v0.2.2 for Android (APK)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.2/Location-Alarm-v0.2.2.apk)** · [Release notes](https://github.com/deva-bolisetti/Location_Alarm/releases/tag/v0.2.2)
+**[Download Location Alarm v0.2.3 for Android (APK)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.3/Location-Alarm-v0.2.3.apk)** · [Release notes](https://github.com/deva-bolisetti/Location_Alarm/releases/tag/v0.2.3)
 
-**New in v0.2.2** — Choose when an alarm fills the screen. The default is **Full screen when locked**. Triggered alarms now use high-priority notifications, while ordinary trip tracking stays quiet.
+**New in v0.2.3** — On smaller screens, a scrollbar now appears in **Settings** and **Trip options** when more choices are available below. Drag the bar, tap the track or swipe the list. **Done** stays visible while you scroll.
 
 ## See Location Alarm in action
 
@@ -20,7 +20,7 @@ This 50-second walkthrough shows how to manage multiple alerts.
 
 ## Install
 
-Location Alarm requires Android 8 or later. The download link above and [app-release.apk](./app-release.apk) in the repository root provide the same signed v0.2.2 APK. Open the downloaded APK on your phone. To keep your saved places and preferences when updating, finish any active trips and install the signed APK over the existing app.
+Location Alarm requires Android 8 or later. The download link above and [app-release.apk](./app-release.apk) in the repository root provide the same signed v0.2.3 APK. Open the downloaded APK on your phone. To keep your saved places and preferences when updating, finish any active trips and install the signed APK over the existing app.
 
 ## Take a trip
 

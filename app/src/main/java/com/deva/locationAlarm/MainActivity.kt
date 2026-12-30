@@ -205,7 +205,7 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
             prefs.edit().putString(AlarmDisplay.KEY, mode.name).apply()
         }, { dialog = "about" }, { dialog = "" })
         "tripOptions" -> AlertDialog(onDismissRequest={dialog=""},title={Text("Trip options")},text={
-            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            ScrollableOptions {
                 DisplayChoices(display, global) { display = it }
                 Option("Play alarm sound",sound) {sound=it;if(!it) vibrate=true}
                 Option("Vibrate",vibrate) {vibrate=it;if(!it) sound=true}
