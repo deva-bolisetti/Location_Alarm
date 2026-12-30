@@ -10,6 +10,7 @@ data class TripStatus(
     val stage: String = "Waiting for GPS",
     val ringing: Boolean = false,
     val initial: Float? = null,
+    val fullScreen: Boolean = false,
 )
 
 fun TripStatus.withoutSignal() = if (ringing) this else
@@ -54,7 +55,7 @@ internal class ActiveAlerts(private val clock: () -> Long = { System.nanoTime() 
 
     fun remove(id: Int) = entries.remove(id) != null
 
-    fun update(elapsed: Long, accuracy: Float, distanceTo: (Trip) -> Float): Boolean {
+    fun update(elapsed: Long, accuracy: Float, fullScreen: (Trip) -> Boolean = { false }, distanceTo: (Trip) -> Float): Boolean {
         var changed = false
         for (entry in entries.values) {
             val previous = entry.status
@@ -68,6 +69,7 @@ internal class ActiveAlerts(private val clock: () -> Long = { System.nanoTime() 
                 BoundaryStage.Crossed -> "Alarm triggered"
             }
             entry.status = previous.copy(distance = distance, accuracy = accuracy, stage = stage,
+                fullScreen = decision == BoundaryStage.Crossed && fullScreen(previous.trip),
                 ringing = decision == BoundaryStage.Crossed, initial = previous.initial ?: distance)
             changed = true
         }

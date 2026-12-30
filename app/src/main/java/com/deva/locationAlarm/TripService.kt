@@ -3,7 +3,7 @@ package com.deva.locationAlarm
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
-import android.app.NotificationChannel
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -39,6 +39,9 @@ class TripService : Service(), LocationListener {
     private val handler = Handler(Looper.getMainLooper())
     private val locations by lazy { getSystemService(LocationManager::class.java) }
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
+    private var foregroundAlarmId: Int? = null
+    private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
+    private val power by lazy { getSystemService(PowerManager::class.java) }
     private val providers = mutableSetOf<String>()
     private val distanceBuffer = FloatArray(1)
     private val alerts = ActiveAlerts(SystemClock::elapsedRealtime)
@@ -94,9 +97,8 @@ class TripService : Service(), LocationListener {
         }
         if (alerts.statuses.size == 1) {
             try {
-                createNotificationChannels()
-                ServiceCompat.startForeground(this, MONITOR_NOTIFICATION, notification(alerts.statuses),
-                    if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
+                notifications.createTripChannels()
+                promote(MONITOR_NOTIFICATION, notification(alerts.statuses))
             } catch (_: SecurityException) {
                 alerts.remove(id)
                 fail("Allow location access to start")
@@ -132,7 +134,9 @@ class TripService : Service(), LocationListener {
         val elapsed = location.elapsedRealtimeNanos / 1_000_000L
         val age = SystemClock.elapsedRealtime() - elapsed
         if (age !in 0L until FIX_FRESHNESS_MS || !location.hasAccuracy()) return
-        val changed = alerts.update(elapsed, location.accuracy) { trip ->
+        val changed = alerts.update(elapsed, location.accuracy, fullScreen = { trip ->
+            trip.effectiveDisplay(defaultAlarmDisplay()).fullScreen(!power.isInteractive || keyguard.isKeyguardLocked)
+        }) { trip ->
             Location.distanceBetween(location.latitude, location.longitude, trip.lat, trip.lon, distanceBuffer)
             distanceBuffer[0]
         }
@@ -185,8 +189,17 @@ class TripService : Service(), LocationListener {
         val changes = current.filter { status -> previous.none { it.id == status.id && it.stage == status.stage } }
         if (changes.isEmpty() && previous.size == current.size) return
         try {
-            notifications.notify(MONITOR_NOTIFICATION, notification(current))
-            changes.filter { it.ringing }.forEach { notifications.notify(it.id, alarmNotification(it)) }
+            val primary = current.foregroundAlarm(foregroundAlarmId)
+            val switched = primary?.id != foregroundAlarmId
+            if (switched) {
+                if (primary == null) promote(MONITOR_NOTIFICATION, notification(current))
+                else promote(primary.id, alarmNotification(primary))
+                foregroundAlarmId = primary?.id
+            } else if (primary == null) {
+                notifications.notify(MONITOR_NOTIFICATION, notification(current))
+            }
+            changes.filter { it.ringing && (!switched || it.id != primary?.id) }
+                .forEach { notifications.notify(it.id, alarmNotification(it)) }
         } catch (_: SecurityException) {
             mutableState.value = MonitorState(current, "Allow notifications to see active alerts")
         }
@@ -275,22 +288,16 @@ class TripService : Service(), LocationListener {
         super.onDestroy()
     }
 
-    private fun createNotificationChannels() {
-        notifications.createNotificationChannel(
-            NotificationChannel(MONITOR_CHANNEL, "Trip tracking", NotificationManager.IMPORTANCE_LOW),
-        )
-        notifications.createNotificationChannel(
-            NotificationChannel(ALARM_CHANNEL, "Trip alarms", NotificationManager.IMPORTANCE_HIGH)
-                .apply { setSound(null, null) },
-        )
+    private fun promote(id: Int, notification: Notification) {
+        ServiceCompat.startForeground(this, id, notification,
+            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
     }
 
     private fun notification(items: List<TripStatus>): Notification {
         val single = items.singleOrNull()
-        val ringing = items.count { it.ringing }
         return notificationBuilder(MONITOR_CHANNEL, single)
             .setContentTitle(single?.trip?.name ?: "${items.size} active alerts")
-            .setContentText(single?.stage ?: if (ringing > 0) "$ringing ringing · Tap to manage" else "Tracking your locations")
+            .setContentText(single?.stage ?: "Tracking your locations")
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
     }
@@ -300,7 +307,16 @@ class TripService : Service(), LocationListener {
             .setContentTitle(status.trip.name)
             .setContentText(if (status.stage == "Alarm sound unavailable") status.stage else if (status.trip.exit) "You left the area" else "You entered the area")
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .apply {
+                if (status.fullScreen) {
+                    val open = PendingIntent.getActivity(this@TripService, status.id,
+                        Intent(this@TripService, AlarmActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+                    setContentIntent(open)
+                    setFullScreenIntent(open, true)
+                }
+            }
             .build()
 
     private fun notificationBuilder(channel: String, status: TripStatus?): NotificationCompat.Builder {
@@ -328,6 +344,7 @@ class TripService : Service(), LocationListener {
         return Trip(
             name, lat, lon, radius, getBooleanExtra(EXTRA_EXIT, false),
             getBooleanExtra(EXTRA_VIBRATE, true), getBooleanExtra(EXTRA_SOUND, true),
+            AlarmDisplay.parse(getStringExtra(AlarmDisplay.KEY)),
         )
     }
 
@@ -340,8 +357,6 @@ class TripService : Service(), LocationListener {
         private const val EXTRA_EXIT = "exit"
         private const val EXTRA_VIBRATE = "vibrate"
         private const val EXTRA_SOUND = "sound"
-        private const val MONITOR_CHANNEL = "trip-tracking"
-        private const val ALARM_CHANNEL = "trip-alarms"
         private const val MONITOR_NOTIFICATION = 1
         private const val EXTRA_ID = "alertId"
         private val mutableState = MutableStateFlow(MonitorState())
@@ -356,6 +371,7 @@ class TripService : Service(), LocationListener {
                 .putExtra(EXTRA_EXIT, trip.exit)
                 .putExtra(EXTRA_VIBRATE, trip.vibrate)
                 .putExtra(EXTRA_SOUND, trip.sound)
+                .putExtra(AlarmDisplay.KEY, trip.display?.name)
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (_: SecurityException) {

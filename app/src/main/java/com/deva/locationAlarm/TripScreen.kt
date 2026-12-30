@@ -60,13 +60,13 @@ private val round=RoundedCornerShape(18.dp)
 
 @Composable
 fun TripHome(night:Boolean, trip:Trip?, exit:Boolean, radius:Int, bookmarked:Boolean,sound:Boolean,vibrate:Boolean,
-    onPick:()->Unit,onSaved:()->Unit,settings:()->Unit,onSave:()->Unit,onExit:(Boolean)->Unit,
+    onPick:()->Unit,onSaved:()->Unit,settings:()->Unit,tripOptions:()->Unit,onSave:()->Unit,onExit:(Boolean)->Unit,
     onRadius:(Int)->Unit,custom:()->Unit,start:()->Unit,clear:()->Unit,error:String, closeEditor: (() -> Unit)?) {
     Page {
         if (closeEditor != null) TextButton(onClick = closeEditor) { Text("Back to active alerts") }
         Header {
             IconButton(onSaved){Icon(Icons.Rounded.Bookmarks,"Saved places")}
-            IconButton(settings){Icon(Icons.Rounded.Tune,"Alarm options")}
+            IconButton(settings){Icon(Icons.Rounded.Settings,"Settings")}
         }
         Spacer(Modifier.height(12.dp))
         RailJourney(night,Modifier.clip(RoundedCornerShape(26.dp)))
@@ -119,10 +119,10 @@ fun TripHome(night:Boolean, trip:Trip?, exit:Boolean, radius:Int, bookmarked:Boo
         }
         RadiusOptions(radius, onRadius)
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.clip(round).clickable(onClick=settings).heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.clip(round).clickable(onClick=tripOptions).heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
             Icon(if(sound) Icons.AutoMirrored.Rounded.VolumeUp else Icons.Rounded.Vibration,null,Modifier.size(19.dp),tint=c.onSurfaceVariant)
             Spacer(Modifier.width(9.dp))
-            Text(when {sound && vibrate->"Sound & vibration"; sound->"Sound only";else->"Vibration only"},color=c.onSurfaceVariant,fontSize=15.sp)
+            Text("Trip options · " + when {sound && vibrate->"Sound & vibration"; sound->"Sound only";else->"Vibration only"},color=c.onSurfaceVariant,fontSize=15.sp)
             Icon(Icons.Rounded.ChevronRight,null,Modifier.size(20.dp),tint=c.onSurfaceVariant)
         }
         if(error.isNotEmpty()) Text(error,color=c.error)

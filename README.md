@@ -2,9 +2,9 @@
 
 Location Alarm alerts you when you arrive at or leave a place. Pick a spot on the map, set a radius, and choose sound, vibration or both. The trip screen shows the straight-line distance to the edge of the area.
 
-**[Download Location Alarm v0.2.1 for Android (APK)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.1/Location-Alarm-v0.2.1.apk)** · [Release notes](https://github.com/deva-bolisetti/Location_Alarm/releases/tag/v0.2.1)
+**[Download Location Alarm v0.2.2 for Android (APK)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.2/Location-Alarm-v0.2.2.apk)** · [Release notes](https://github.com/deva-bolisetti/Location_Alarm/releases/tag/v0.2.2)
 
-**New in v0.2.1** — If you miss an alert for one minute, Location Alarm turns on sound and vibration at maximum alarm volume, even in vibration-only mode. You’ll also see a warning if Android reports that it’s restricting the app in the background.
+**New in v0.2.2** — Choose when an alarm fills the screen. The default is **Full screen when locked**. Triggered alarms now use high-priority notifications, while ordinary trip tracking stays quiet.
 
 ## See Location Alarm in action
 
@@ -14,24 +14,43 @@ This 50-second walkthrough shows how to manage multiple alerts.
 
 [Download the walkthrough (MP4, 50 seconds)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0-walkthrough.mp4)
 
-**Add a departure alert (0:28)** â€” Tap **Add alert**, open **Saved places**, and choose Cubbon Park again. Select **Leave**, set **1 km**, then tap **Start trip**.
+**Add a departure alert (0:28)** — Tap **Add alert**, open **Saved places**, and choose Cubbon Park again. Select **Leave**, set **1 km**, then tap **Start trip**.
 
-**Dismiss one alarm (0:40)** â€” On the simulated trip, the 100 m arrival alarm keeps going after you leave the circle. Tap **Dismiss** to stop it. The 1 km departure alert stays active.
+**Dismiss one alarm (0:40)** — On the simulated trip, the 100 m arrival alarm keeps going after you leave the circle. Tap **Dismiss** to stop it. The 1 km departure alert stays active.
 
 ## Install
 
-Location Alarm requires Android 8 or later. The download link above and [app-release.apk](./app-release.apk) in the repository root provide the same signed v0.2.1 APK. Open the downloaded APK on your phone. To keep your saved places and preferences when updating, finish any active trips and install the signed APK over the existing app.
+Location Alarm requires Android 8 or later. The download link above and [app-release.apk](./app-release.apk) in the repository root provide the same signed v0.2.2 APK. Open the downloaded APK on your phone. To keep your saved places and preferences when updating, finish any active trips and install the signed APK over the existing app.
 
 ## Take a trip
 
 1. Tap **Choose destination**. For a new trip the map asks for location access and selects your current position when available. Reopening an existing destination keeps its pin. You can also tap the map or enter decimal coordinates.
 2. Tap **Search places** and start typing. Matching saved places appear immediately. After two characters, the app also asks Android for nearby matches and displays straight-line distances when a reference point is available. If Android returns no nearby matches it tries a wider search. Choose a suggestion to preview its pin.
 3. Check the pin and choose **Use this place**. Set **Arrive** or **Leave** and a radius from 50 m to 50 km. Tap the bookmark to name and save a place.
-4. Choose sound, vibration or both. Check your alarm volume and notification settings. Start the trip while Location Alarm is open and allow precise location and notifications.
+4. Open **Trip options** to choose sound, vibration or both and optionally override the alarm display for this trip. Check your alarm volume and notification settings. Start the trip while Location Alarm is open and allow precise location and notifications.
 5. Wait for **Trip active**. Arrival monitoring arms outside the area and departure monitoring arms inside. A fix must be clearly on the starting side to arm. If you start on the wrong side, the app waits for you to move to the starting side.
 6. Tap **Add alert** to set another destination, direction or radius. Open **Details** for distance and GPS information. An identical alert is only started once.
 7. **Stop** ends monitoring for one alert. When an alarm rings, **Dismiss** stops that alarm. Leaving the area and losing GPS do not dismiss it. Other alerts continue independently. Android may stop the service if the app is force-stopped or the device restarts.
-8. Open **Alarm options â†’ About Location Alarm** for the version and developer email. The information button on the active screen also opens About.
+8. Open **Settings → About Location Alarm** for the version and developer email. The information button on the active screen also opens About.
+
+## Choose how alarms appear
+
+Tap the **Settings** gear on the home screen to choose the default for all trips. Under **Trip options**, choose **Use default** or pick a different display for that trip.
+
+| Display | When locked | When unlocked |
+| --- | --- | --- |
+| Normal notification | Notification | Notification |
+| Full screen when locked (default) | Full screen | Notification |
+| Full screen when unlocked | Notification | Full screen |
+| Always request full screen | Full screen | Full screen |
+
+The full-screen alarm shows your destination, the time, and the distance from the pin when the alarm triggered. Anyone holding your locked phone can see the destination and tap **Dismiss alarm** without unlocking it.
+
+Android controls notification order and may show a banner over another app instead of opening the full screen. If the alarm stays in the notification shade, check these settings from the gear menu.
+
+- **Android 14 and newer** — Tap **Allow full-screen alarms** if access is off.
+- **Xiaomi** — Tap **Open Xiaomi app info** and check **Other permissions** for **Show on Lock screen**. You may need to enable both permissions.
+- **Quiet or missing alerts** — Open **Alarm notification settings** and check that **Trip alarms** is enabled with high importance or pop-up alerts.
 
 ## If you miss an alarm
 
@@ -47,7 +66,7 @@ Tap **Open settings** to review the app’s battery settings. Allow background a
 
 ## Location and privacy
 
-One foreground service shares GPS updates across your active alerts. Each alert tracks its own boundary and output preferences. It requests a position when opening the map and location updates while monitoring. It does not collect a route history, require an account, or include ads. The current destination and bookmarked places are stored in local app preferences. Clear the destination with the cross and remove bookmarks from Saved places. Online map tiles are provided by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) through osmdroid. Map views can request tiles near your position. Search suggestions may send partial queries and a search area around your position or the selected pin to your phoneâ€™s geocoding provider. The separate **Enter coordinates** action works without an online search. Coverage and results depend on connectivity and the device's provider.
+One foreground service shares GPS updates across your active alerts. Each alert tracks its own boundary and output preferences. It requests a position when opening the map and location updates while monitoring. It does not collect a route history, require an account, or include ads. The current destination and bookmarked places are stored in local app preferences. Clear the destination with the cross and remove bookmarks from Saved places. Online map tiles are provided by [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) through osmdroid. Map views can request tiles near your position. Search suggestions may send partial queries and a search area around your position or the selected pin to your phone’s geocoding provider. The separate **Enter coordinates** action works without an online search. Coverage and results depend on connectivity and the device's provider.
 
 The decision engine considers five recent readings, rejects stale or duplicate fixes, and applies additional checks to weak signals. A strong movement back across the boundary clears the pending crossing. GPS quality, Android power settings and device volume can affect the alarm. A reboot or forced app stop ends monitoring.
 

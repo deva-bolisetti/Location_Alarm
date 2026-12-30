@@ -7,7 +7,8 @@ import kotlin.math.roundToInt
 
 data class Trip(
     val name: String, val lat: Double, val lon: Double, val radius: Int, val exit: Boolean,
-    val vibrate: Boolean = true, val sound: Boolean = true
+    val vibrate: Boolean = true, val sound: Boolean = true,
+    val display: AlarmDisplay? = null
 )
 
 fun Trip.hasOutput(soundAvailable:Boolean, vibrationAvailable:Boolean) =
@@ -34,12 +35,13 @@ fun Trip.encode(): String = JSONObject().apply {
     put("exit",exit)
     put("vibrate",vibrate)
     put("sound",sound)
+    put("display",display?.name)
 }.toString()
 
 fun decode(s: String?): Trip? = runCatching {
     with(JSONObject(s ?: return null)) {
         Trip(getString("name"),getDouble("lat"),getDouble("lon"),getInt("radius"),
-            getBoolean("exit"),getBoolean("vibrate"),getBoolean("sound"))
+            getBoolean("exit"),getBoolean("vibrate"),getBoolean("sound"), AlarmDisplay.parse(optString("display")))
     }
 }.getOrNull()
 

@@ -60,7 +60,7 @@ class MainActivity: ComponentActivity() {
     }
 }
 
-private val Light = lightColorScheme(
+internal val Light = lightColorScheme(
     primary=Color(0xffac390e),onPrimary=Color.White,secondary=Color(0xff17463c),
     onSecondary=Color.White,background=Color(0xfffaf8f0),surface=Color(0xfffaf8f0),
     surfaceContainer=Color.White,surfaceVariant=Color(0xffe6ebe1),
@@ -69,7 +69,7 @@ private val Light = lightColorScheme(
     onSurfaceVariant=Color(0xff50625a),outlineVariant=Color(0xffcdd5ca),outline=Color(0xff63756a)
 )
 
-private val Dark = darkColorScheme(
+internal val Dark = darkColorScheme(
     primary=Color(0xffffa479),onPrimary=Color(0xff471500),secondary=Color(0xffafe1cd),
     onSecondary=Color(0xff0c372d),background=Color(0xff0f201d),surface=Color(0xff0f201d),
     surfaceContainer=Color(0xff203530),surfaceVariant=Color(0xff2c453e),
@@ -90,9 +90,11 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
     var exit by rememberSaveable { mutableStateOf(current?.exit ?: false) }
     var vibrate by rememberSaveable { mutableStateOf(current?.vibrate ?: true) }
     var sound by rememberSaveable { mutableStateOf(current?.sound ?: true) }
+    var global by remember { mutableStateOf(context.defaultAlarmDisplay()) }
+    var display by rememberSaveable { mutableStateOf(current?.display) }
     var dialog by rememberSaveable { mutableStateOf("") }
     var issue by rememberSaveable { mutableStateOf("") }
-    val trip = current?.copy(radius=radius,exit=exit,vibrate=vibrate,sound=sound)
+    val trip = current?.copy(radius=radius,exit=exit,vibrate=vibrate,sound=sound,display=display)
     var adding by rememberSaveable { mutableStateOf(false) }
     val active = state.alerts
     val ringing = active.filter { it.ringing }.map { it.id }
@@ -112,6 +114,7 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
     }
     fun choose(t: Trip?) {
         draft=t?.encode()
+        display=t?.display
         if(t!=null) {
             radius=t.radius
             exit=t.exit
@@ -156,6 +159,13 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
         }
         if(permissions.isEmpty()) launchTrip() else permission.launch(permissions.toTypedArray())
     }
+    val expanded = state.expandedAlarms
+    var managing by remember(ringing) { mutableStateOf(false) }
+    if (expanded.isNotEmpty() && !managing && !adding && dialog.isEmpty()) {
+        BackHandler { managing = true }
+        AlarmPanel(expanded, manage = { managing = true }) { TripService.stop(context, it) }
+        return
+    }
     if (dialog == "about") {
         AboutPage { dialog = "" }
         return
@@ -169,7 +179,7 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
     }
     if(dialog=="picker") {
         PlacePicker(trip,radius,places,{dialog=""}) {name,lat,lon ->
-            choose(Trip(name,lat,lon,radius,exit,vibrate,sound))
+            choose(Trip(name,lat,lon,radius,exit,vibrate,sound,display))
         }
         return
     }
@@ -178,7 +188,7 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
     } else null
     if (closeEditor != null) BackHandler(onBack = closeEditor)
     TripHome(night,trip,exit,radius,places.any{it.samePin(trip)},sound,vibrate,
-        {dialog="picker"},{dialog="saved"},{dialog="settings"},{dialog="save"},
+        {dialog="picker"},{dialog="saved"},{dialog="settings"},{dialog="tripOptions"},{dialog="save"},
         {exit=it},{radius=it},{dialog="radius"},{start()},{choose(null)},
         state.error,closeEditor)
     if(issue.isNotEmpty()) AlertDialog(onDismissRequest={issue=""},title={Text("Before you start")},
@@ -190,9 +200,13 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
             context.startActivity(intent)
         }){Text("Open settings")}},dismissButton={TextButton(onClick={issue=""}){Text("Cancel")}})
     when(dialog){
-        "settings" -> AlertDialog(onDismissRequest={dialog=""},title={Text("Alarm options")},text={
-            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                TextButton(onClick = { dialog = "about" }) { Text("About Location Alarm") }
+        "settings" -> DisplaySettings(global, { mode ->
+            global = mode
+            prefs.edit().putString(AlarmDisplay.KEY, mode.name).apply()
+        }, { dialog = "about" }, { dialog = "" })
+        "tripOptions" -> AlertDialog(onDismissRequest={dialog=""},title={Text("Trip options")},text={
+            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                DisplayChoices(display, global) { display = it }
                 Option("Play alarm sound",sound) {sound=it;if(!it) vibrate=true}
                 Option("Vibrate",vibrate) {vibrate=it;if(!it) sound=true}
                 Text("After 1 minute without dismissal, the alarm uses maximum alarm volume and vibrates, even in vibration-only mode. This also affects other alarms until you dismiss it.",fontSize=15.sp)
