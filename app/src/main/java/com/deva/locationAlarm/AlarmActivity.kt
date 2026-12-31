@@ -9,7 +9,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,10 +41,8 @@ class AlarmActivity : ComponentActivity() {
             if (alarms.isEmpty()) {
                 LaunchedEffect(Unit) { finish() }
             } else {
-                MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light) {
-                    Surface(Modifier.fillMaxSize()) {
-                        AlarmPanel(alarms) { TripService.stop(this@AlarmActivity, it) }
-                    }
+                MistTheme {
+                    AlarmPanel(alarms) { TripService.stop(this@AlarmActivity, it) }
                 }
             }
         }
@@ -60,7 +57,7 @@ internal fun AlarmPanel(alarms: List<TripStatus>, manage: (() -> Unit)? = null, 
     val swing by rememberInfiniteTransition(label = "Bell").animateFloat(
         -13f, 13f, infiniteRepeatable(tween(340), RepeatMode.Reverse), label = "Ring"
     )
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp).mistPanel().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         AndroidView(factory = { TextClock(it).apply { textSize = 32f } },
             update = { it.setTextColor(colors.onSurface.toArgb()) })

@@ -4,7 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.drawable.GradientDrawable
 import android.location.Address
 import android.location.Geocoder
 import android.location.Location
@@ -16,6 +15,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,6 +38,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -114,7 +116,6 @@ import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.math.cos
 import kotlin.math.log2
-import kotlin.math.roundToInt
 
 private const val maxMapLatitude = 85.05112878
 
@@ -349,14 +350,16 @@ private fun PickerConfirmation(
 }
 
 @Composable
-private fun PickerMap(
+internal fun PickerMap(
     selected: PickerPlace?,
     radius: Int,
     cameraRequest: Int,
     locating: Boolean,
     onLocate: () -> Unit,
     onPin: (PickerPlace) -> Unit,
-    modifier: Modifier
+    modifier: Modifier,
+    compact: Boolean = false,
+    readOnly: Boolean = false
 ) {
     var map by remember { mutableStateOf<MapView?>(null) }
     val currentOnPin by rememberUpdatedState(onPin)
@@ -366,6 +369,14 @@ private fun PickerMap(
     val uri = LocalUriHandler.current
     val shape = RoundedCornerShape(20.dp)
 
+    val dark = colors.background.luminance() < .5f
+    val filter = remember(dark) {
+        val matrix = android.graphics.ColorMatrix().apply { setSaturation(.32f) }
+        if (dark) matrix.postConcat(android.graphics.ColorMatrix(floatArrayOf(
+            -.72f,0f,0f,0f,218f, 0f,-.72f,0f,0f,223f, 0f,0f,-.72f,0f,218f, 0f,0f,0f,1f,0f
+        )))
+        android.graphics.ColorMatrixColorFilter(matrix)
+    }
     DisposableEffect(map, owner) {
         val view = map
         val observer = LifecycleEventObserver { _, event ->
@@ -379,10 +390,13 @@ private fun PickerMap(
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(map, cameraRequest) {
+    val frameRadius = if (compact) {
+        listOf(100, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000).firstOrNull { it >= radius } ?: radius
+    } else radius
+    LaunchedEffect(map, cameraRequest, if (compact) selected else null, frameRadius) {
         val view = map ?: return@LaunchedEffect
         val place = selected ?: return@LaunchedEffect
-        view.showPickerPlace(place, radius)
+        view.showPickerPlace(place, frameRadius)
     }
 
     Column(modifier) {
@@ -393,10 +407,10 @@ private fun PickerMap(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
                         createPickerMap(context).apply {
-                            overlays.add(MapEventsOverlay(object : MapEventsReceiver {
+                            if (!readOnly) overlays.add(MapEventsOverlay(object : MapEventsReceiver {
                                 override fun singleTapConfirmedHelper(point: GeoPoint): Boolean {
                                     val place = PickerPlace("Dropped pin", point.latitude, point.longitude)
-                                    if (zoomLevelDouble < pickerZoom(place, currentRadius) - 2) {
+                                    if (!compact && zoomLevelDouble < pickerZoom(place, currentRadius) - 2) {
                                         showPickerPlace(place, currentRadius)
                                     }
                                     currentOnPin(place)
@@ -414,12 +428,22 @@ private fun PickerMap(
                         map = null
                     },
                     update = { view ->
+                        view.overlayManager.tilesOverlay.setColorFilter(filter)
                         view.overlayManager.tilesOverlay.setLoadingBackgroundColor(colors.surfaceVariant.toArgb())
                         view.overlayManager.tilesOverlay.setLoadingLineColor(colors.outlineVariant.toArgb())
-                        updatePickerOverlays(view, selected, radius, colors.primary.toArgb(), colors.surface.toArgb())
+                        updatePickerOverlays(view, selected, radius, colors.primary.toArgb())
                     }
                 )
-                Row(
+                if (compact) {
+                    TextButton(onClick = { uri.openUri("https://www.openstreetmap.org/copyright") },
+                        modifier = Modifier.align(Alignment.BottomStart)) {
+                        Text("© OpenStreetMap contributors", Modifier.background(colors.surface.copy(alpha = .86f),
+                            RoundedCornerShape(8.dp)).padding(4.dp), style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (!readOnly) Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) {
+                        PickerMapControl(Icons.Default.OpenInFull, "Open map", true, onLocate)
+                    }
+                } else Row(
                     Modifier.align(Alignment.TopEnd).padding(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -429,7 +453,7 @@ private fun PickerMap(
                 }
             }
         }
-        TextButton(
+        if (!compact) TextButton(
             onClick = { uri.openUri("https://www.openstreetmap.org/copyright") },
             modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)
         ) {
@@ -471,9 +495,9 @@ private fun createPickerMap(context: Context): MapView {
     }
 }
 
-private fun pickerZoom(place: PickerPlace, radius: Int): Double {
+private fun MapView.pickerZoom(place: PickerPlace, radius: Int): Double {
     val metersPerPixelAtZoomZero = 156543.03 * cos(Math.toRadians(place.mapPoint().latitude))
-    return log2(metersPerPixelAtZoomZero * 64 / radius.coerceAtLeast(1)).coerceIn(3.0, 19.0)
+    return log2(metersPerPixelAtZoomZero * 70 * resources.displayMetrics.density / radius.coerceAtLeast(1)).coerceIn(3.0, 19.0)
 }
 
 private fun MapView.showPickerPlace(place: PickerPlace, radius: Int) {
@@ -481,7 +505,7 @@ private fun MapView.showPickerPlace(place: PickerPlace, radius: Int) {
     controller.setCenter(place.mapPoint())
 }
 
-private fun updatePickerOverlays(view: MapView, place: PickerPlace?, radius: Int, color: Int, surface: Int) {
+private fun updatePickerOverlays(view: MapView, place: PickerPlace?, radius: Int, color: Int) {
     if (place == null || !place.isOnMap()) {
         view.overlays.removeAll { it is Polygon || it is Marker }
         view.invalidate()
@@ -497,17 +521,10 @@ private fun updatePickerOverlays(view: MapView, place: PickerPlace?, radius: Int
     boundary.outlinePaint.color = color
     boundary.outlinePaint.strokeWidth = 2.5f * view.resources.displayMetrics.density
     val pin = view.overlays.filterIsInstance<Marker>().firstOrNull() ?: Marker(view).also {
-        it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+        it.icon = view.context.getDrawable(R.drawable.mist_pin)?.mutate()
+        it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
         it.setOnMarkerClickListener { _, _ -> false }
         view.overlays.add(it)
-    }
-    val density = view.resources.displayMetrics.density
-    val size = (18 * density).roundToInt()
-    pin.icon = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(color)
-        setSize(size, size)
-        setStroke((3 * density).roundToInt(), surface)
     }
     pin.position = point
     view.invalidate()

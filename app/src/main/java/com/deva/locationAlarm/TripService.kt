@@ -14,10 +14,7 @@ import android.content.pm.ServiceInfo
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.media.AudioAttributes
 import android.media.AudioManager
-import android.media.MediaPlayer
-import android.media.RingtoneManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -33,7 +30,6 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.io.IOException
 
 class TripService : Service(), LocationListener {
     private val handler = Handler(Looper.getMainLooper())
@@ -59,14 +55,9 @@ class TripService : Service(), LocationListener {
     private var scheduled: Long? = null
     private val escalation = Runnable { publish() }
     private val signalLost = Runnable { alerts.loseSignal(); publish() }
-    private var player: MediaPlayer? = null
+    private val playback = AlarmPlayback(this)
     private var vibrating: Vibrator? = null
     private var soundUnavailable = false
-    private val attributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ALARM)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-        .build()
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -173,14 +164,19 @@ class TripService : Service(), LocationListener {
         alarmVolume.update(alerts.escalated)
         if (!alerts.monitoring) stopMonitoring()
         if (!alerts.sound) {
-            releasePlayer()
+            playback.stop()
             soundUnavailable = false
-        } else if (player == null && !soundUnavailable) startSound(attributes)
+        } else if (!playback.active && !soundUnavailable) {
+            playback.play(alarmTone(), preview = false) {
+                soundUnavailable = true
+                handler.post { if (soundUnavailable && alerts.sound) publish() }
+            }
+        }
         if (soundUnavailable) alerts.soundFailed()
         if (!alerts.vibrate) {
             vibrating?.cancel()
             vibrating = null
-        } else if (vibrating == null) startVibration(attributes)
+        } else if (vibrating == null) startVibration()
 
         val previous = mutableState.value.alerts
         val current = alerts.statuses
@@ -219,7 +215,7 @@ class TripService : Service(), LocationListener {
     }
 
     @Suppress("DEPRECATION")
-    private fun startVibration(attributes: AudioAttributes) {
+    private fun startVibration() {
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getSystemService(VibratorManager::class.java).defaultVibrator
         } else {
@@ -228,59 +224,19 @@ class TripService : Service(), LocationListener {
         if (!vibrator.hasVibrator()) return
         val wave = longArrayOf(200L, 800L)
         try {
-            vibrator.vibrate(VibrationEffect.createWaveform(wave, 0), attributes)
+            vibrator.vibrate(VibrationEffect.createWaveform(wave, 0), alarmAttributes)
             vibrating = vibrator
         } catch (_: SecurityException) {
             return
         }
     }
 
-    private fun startSound(attributes: AudioAttributes) {
-        val media = MediaPlayer()
-        player = media
-        try {
-            media.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
-            media.setAudioAttributes(attributes)
-            val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_RINGTONE)
-                ?: RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_NOTIFICATION)
-                ?: return soundFailed()
-            media.setDataSource(this, uri)
-            media.isLooping = true
-            media.setOnPreparedListener {
-                if (it === player) it.start()
-            }
-            media.setOnErrorListener { playback, _, _ ->
-                if (playback === player) {
-                    soundFailed()
-                    publish()
-                }
-                true
-            }
-            media.prepareAsync()
-        } catch (_: IOException) {
-            soundFailed()
-        } catch (_: RuntimeException) {
-            soundFailed()
-        }
-    }
-
-    private fun soundFailed() {
-        releasePlayer()
-        soundUnavailable = true
-    }
-
-    private fun releasePlayer() {
-        val media = player ?: return
-        player = null
-        media.release()
-    }
-
     override fun onDestroy() {
+        soundUnavailable = false
         schedule(null)
         alarmVolume.update(false)
         stopMonitoring()
-        releasePlayer()
+        playback.stop()
         vibrating?.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         alerts.statuses.forEach { notifications.cancel(it.id) }

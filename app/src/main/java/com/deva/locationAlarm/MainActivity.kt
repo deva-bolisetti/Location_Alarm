@@ -5,7 +5,6 @@ import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.media.AudioManager
-import android.media.RingtoneManager
 import android.os.Vibrator
 import android.content.pm.PackageManager
 import android.location.LocationManager
@@ -30,6 +29,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.*
@@ -50,36 +51,13 @@ class MainActivity: ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val night = isSystemInDarkTheme()
-            MaterialTheme(colorScheme = if(night) Dark else Light) {
-                Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
-                    LocationAlarm(night, backgroundRestricted)
-                }
-            }
+            MistTheme { LocationAlarm(backgroundRestricted) }
         }
     }
 }
 
-internal val Light = lightColorScheme(
-    primary=Color(0xffac390e),onPrimary=Color.White,secondary=Color(0xff17463c),
-    onSecondary=Color.White,background=Color(0xfffaf8f0),surface=Color(0xfffaf8f0),
-    surfaceContainer=Color.White,surfaceVariant=Color(0xffe6ebe1),
-    primaryContainer=Color(0xffffe2cb),onPrimaryContainer=Color(0xff80320e),
-    onSurface=Color(0xff142f29),onBackground=Color(0xff142f29),
-    onSurfaceVariant=Color(0xff50625a),outlineVariant=Color(0xffcdd5ca),outline=Color(0xff63756a)
-)
-
-internal val Dark = darkColorScheme(
-    primary=Color(0xffffa479),onPrimary=Color(0xff471500),secondary=Color(0xffafe1cd),
-    onSecondary=Color(0xff0c372d),background=Color(0xff0f201d),surface=Color(0xff0f201d),
-    surfaceContainer=Color(0xff203530),surfaceVariant=Color(0xff2c453e),
-    primaryContainer=Color(0xff603119),onPrimaryContainer=Color(0xffffd9bf),
-    onSurface=Color(0xfff4f6eb),onBackground=Color(0xfff4f6eb),
-    onSurfaceVariant=Color(0xffbfd2c7),outlineVariant=Color(0xff435e56),outline=Color(0xff9aaba2)
-)
-
 @Composable
-fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
+fun LocationAlarm(backgroundRestricted: Boolean) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("local",0) }
     val state by TripService.state.collectAsState()
@@ -103,14 +81,14 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
     if (dialog.isEmpty() && issue.isEmpty() && state.shouldWarnAboutBattery(backgroundRestricted, batteryDeferred)) {
         BatteryWarning(onLater = { batteryDeferred = true }, openSettings = { context.startActivity(appSettings()) })
     }
-    var lastRinging by rememberSaveable { mutableStateOf(arrayListOf<Int>()) }
+    var lastRinging by rememberSaveable { mutableStateOf<List<Int>>(emptyList()) }
     LaunchedEffect(ringing) {
         if (ringing.any { it !in lastRinging }) {
             adding = false
             dialog = ""
             issue = ""
         }
-        lastRinging = ArrayList(ringing)
+        lastRinging = ringing
     }
     fun choose(t: Trip?) {
         draft=t?.encode()
@@ -135,7 +113,7 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
         val location=context.getSystemService(LocationManager::class.java)
         val audible = context.getSystemService(AudioManager::class.java)
             .getStreamVolume(AudioManager.STREAM_ALARM) > 0 &&
-            RingtoneManager.getActualDefaultRingtoneUri(context,RingtoneManager.TYPE_ALARM) != null
+            context.hasAlarmTone()
         @Suppress("DEPRECATION")
         val haptic = context.getSystemService(Vibrator::class.java).hasVibrator()
         issue = when {
@@ -166,12 +144,19 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
         AlarmPanel(expanded, manage = { managing = true }) { TripService.stop(context, it) }
         return
     }
+    if (dialog == "settings") {
+        SettingsPage(global, backgroundRestricted, { mode ->
+            global = mode
+            prefs.edit().putString(AlarmDisplay.KEY, mode.name).apply()
+        }) { dialog = "" }
+        return
+    }
     if (dialog == "about") {
         AboutPage { dialog = "" }
         return
     }
     if (active.isNotEmpty() && !adding) {
-        ActiveTrips(state, night, onAdd = {
+        ActiveTrips(state, onAdd = {
             choose(null)
             adding = true
         }, onAbout = { dialog = "about" }, stop = { TripService.stop(context, it) })
@@ -187,9 +172,9 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
         { adding = false; dialog = ""; issue = "" }
     } else null
     if (closeEditor != null) BackHandler(onBack = closeEditor)
-    TripHome(night,trip,exit,radius,places.any{it.samePin(trip)},sound,vibrate,
+    TripHome(trip,exit,radius,places.any{it.samePin(trip)},sound,vibrate,
         {dialog="picker"},{dialog="saved"},{dialog="settings"},{dialog="tripOptions"},{dialog="save"},
-        {exit=it},{radius=it},{dialog="radius"},{start()},{choose(null)},
+        {exit=it},{radius=it},{pin -> choose(Trip(pin.name,pin.lat,pin.lon,radius,exit,vibrate,sound,display))},{start()},{choose(null)},
         state.error,closeEditor)
     if(issue.isNotEmpty()) AlertDialog(onDismissRequest={issue=""},title={Text("Before you start")},
         text={Text(issue)},confirmButton={TextButton(onClick={
@@ -200,13 +185,14 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
             context.startActivity(intent)
         }){Text("Open settings")}},dismissButton={TextButton(onClick={issue=""}){Text("Cancel")}})
     when(dialog){
-        "settings" -> DisplaySettings(global, { mode ->
-            global = mode
-            prefs.edit().putString(AlarmDisplay.KEY, mode.name).apply()
-        }, { dialog = "about" }, { dialog = "" })
+        "tripDisplay" -> AlertDialog(onDismissRequest = { dialog = "tripOptions" },
+            title = { Text("Alarm display") },
+            text = { ScrollableOptions { DisplayChoices(display, global) { display = it } } },
+            confirmButton = { TextButton(onClick = { dialog = "tripOptions" }) { Text("Done") } })
         "tripOptions" -> AlertDialog(onDismissRequest={dialog=""},title={Text("Trip options")},text={
             ScrollableOptions {
-                DisplayChoices(display, global) { display = it }
+                SettingsRow(Icons.Rounded.PhoneAndroid, "Alarm display",
+                    display?.label ?: "Use default · ${global.label}") { dialog = "tripDisplay" }
                 Option("Play alarm sound",sound) {sound=it;if(!it) vibrate=true}
                 Option("Vibrate",vibrate) {vibrate=it;if(!it) sound=true}
                 Text("After 1 minute without dismissal, the alarm uses maximum alarm volume and vibrates, even in vibration-only mode. This also affects other alarms until you dismiss it.",fontSize=15.sp)
@@ -236,7 +222,6 @@ fun LocationAlarm(night: Boolean, backgroundRestricted: Boolean) {
                 }
             }
         },confirmButton={TextButton(onClick={dialog=""}){Text("Close")}})
-        "radius" -> CustomRadius(radius,{dialog=""}) {radius=it;dialog=""}
     }
 }
 
@@ -276,7 +261,7 @@ private fun BatteryWarning(onLater: () -> Unit, openSettings: () -> Unit) {
 }
 
 @Composable
-private fun AboutPage(back: () -> Unit) {
+internal fun AboutPage(back: () -> Unit) {
     val context = LocalContext.current
     val email = "devaraju.bolisetti@gmail.com"
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
@@ -288,7 +273,7 @@ private fun AboutPage(back: () -> Unit) {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             Text("About", style = MaterialTheme.typography.titleLarge)
         }
-        RailJourney(isSystemInDarkTheme(), Modifier.clip(RoundedCornerShape(26.dp)))
+        Icon(ImageVector.vectorResource(R.drawable.ic_launcher), null, Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)), tint = Color.Unspecified)
         Text("Location Alarm", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         Text("Version $version", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Set alerts for arriving at or leaving a place. Each alert keeps ringing until you dismiss it.")
