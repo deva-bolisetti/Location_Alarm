@@ -14,15 +14,18 @@ Location Alarm alerts you when you arrive at or leave a place. Pick a spot on th
 
 ## See Location Alarm in action
 
-This 50-second walkthrough recorded with v0.2.0 shows how to manage multiple alerts.
+Follow a simulated trip to Cubbon Park in **v1.0.0**. This 43-second walkthrough uses Redmi screen captures, captions and tap highlights.
 
-[![Location Alarm walkthrough showing how to save Cubbon Park, set a 100 m arrival alert and a 1 km departure alert, and dismiss one alarm](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0-demo.gif)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0-walkthrough.mp4)
+[![Location Alarm v1.0.0 walkthrough showing a 100 m arrival alert, alarm tones, dark mode and dismissal](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v1.0.0/Location-Alarm-v1.0.0-demo.gif)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v1.0.0/Location-Alarm-v1.0.0-walkthrough.mp4)
 
-[Download the walkthrough (MP4, 50 seconds)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0-walkthrough.mp4)
+[Download the captioned walkthrough (MP4, 2.4 MB)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v1.0.0/Location-Alarm-v1.0.0-walkthrough.mp4)
 
-**Add a departure alert (0:28)** — Tap **Add alert**, open **Saved places**, and choose Cubbon Park again. Select **Leave**, set **1 km**, then tap **Start trip**.
+- **0:00** Choose Cubbon Park from Saved places and set a 100 m arrival radius.
+- **0:12** Select Soft chime and switch to dark mode.
+- **0:25** Start the trip and watch the distance to the boundary decrease.
+- **0:37** Dismiss the arrival alarm.
 
-**Dismiss one alarm (0:40)** — On the simulated trip, the 100 m arrival alarm keeps going after you leave the circle. Tap **Dismiss** to stop it. The 1 km departure alert stays active.
+[Earlier walkthrough of multiple alerts (v0.2.0)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v0.2.0/Location-Alarm-v0.2.0-walkthrough.mp4)
 
 ## Install
 
