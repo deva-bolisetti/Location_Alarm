@@ -132,8 +132,9 @@ internal fun SettingsPage(global: AlarmDisplay, restricted: Boolean, change: (Al
     Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 540.dp).fillMaxSize().padding(horizontal = 18.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (page != Page.HOME) IconButton(onClick = { back() }) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to Settings")
+                IconButton(onClick = { back() }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack,
+                        if (page == Page.HOME) "Back to trip" else "Back to Settings")
                 }
                 Text(page.title, style = if (page == Page.HOME) MaterialTheme.typography.headlineMedium
                     else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)

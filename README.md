@@ -2,9 +2,14 @@
 
 Location Alarm alerts you when you arrive at or leave a place. Pick a spot on the map, set a radius, and choose sound, vibration or both. The trip screen shows the straight-line distance to the edge of the area.
 
-**[Download Location Alarm v1.0.0 for Android (APK)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v1.0.0/Location-Alarm-v1.0.0.apk)** · [Release notes](https://github.com/deva-bolisetti/Location_Alarm/releases/tag/v1.0.0)
+**[Download Location Alarm v1.0.1 for Android (APK)](https://github.com/deva-bolisetti/Location_Alarm/releases/download/v1.0.1/Location-Alarm-v1.0.1.apk)** · [Release notes](https://github.com/deva-bolisetti/Location_Alarm/releases/tag/v1.0.1)
 
-## What’s new in v1.0.0
+## What’s new in v1.0.1
+
+- The main Settings screen now has a **back arrow** in the top-left corner. Tap it to return to your trip without scrolling down to **Done**.
+- In **Alarm tone** and **Alarm display**, the arrow returns to Settings without saving pending changes. Tap **Save** to keep your selection. Appearance changes still apply immediately.
+
+## Mist features introduced in v1.0.0
 
 - **Mist design** brings a charcoal and sage palette, translucent panels and a new location bell icon. Choose **System**, **Light** or **Dark** under **Settings → Appearance**.
 - **Map-first trip setup** lets you drop a pin on the home screen and see its alarm boundary. Open the full map to search or enter coordinates.
@@ -29,7 +34,7 @@ Follow a simulated trip to Cubbon Park in **v1.0.0**. This 43-second walkthrough
 
 ## Install
 
-Location Alarm requires Android 8 or later. Use the signed APK from the [v1.0.0 release](https://github.com/deva-bolisetti/Location_Alarm/releases/tag/v1.0.0). The repository root still contains the older v0.2.3 APK. Open the downloaded APK on your phone. To keep your saved places and preferences when updating, finish any active trips and install the signed APK over the existing app.
+Location Alarm requires Android 8 or later. Use the signed APK from the [v1.0.1 release](https://github.com/deva-bolisetti/Location_Alarm/releases/tag/v1.0.1). The repository root still contains the older v0.2.3 APK. Open the downloaded APK on your phone. To keep your saved places and preferences when updating, finish any active trips and install the signed APK over the existing app.
 
 ## Take a trip
 
